@@ -1,0 +1,10 @@
+{
+  "name": "phasmophobia-journal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@netlify/database": ">=0.1.0",
+    "@netlify/functions": "^6.1.1"
+  }
+}

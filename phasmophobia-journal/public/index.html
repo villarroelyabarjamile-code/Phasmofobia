@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Diario de Fantasmas — Phasmophobia</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M12 2C7.58 2 4 5.58 4 10v9.5c0 .65.74 1.02 1.26.63L7.5 18.5l2.25 1.68c.44.33 1.06.33 1.5 0L13.5 18.5l2.25 1.68c.44.33 1.06.33 1.5 0L19.5 18.5l.24.18c.52.39 1.26.02 1.26-.63V10c0-4.42-3.58-8-8-8Z"/>
+            <circle cx="9.5" cy="10" r="1.2" fill="currentColor"/>
+            <circle cx="14.5" cy="10" r="1.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div>
+          <h1>Diario de Fantasmas</h1>
+          <p class="subtitle">Apuntes compartidos para Phasmophobia</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="stats-pill sync-pill" id="sync-pill" title="Estado de sincronización">
+          <span class="dot"></span>
+          <span id="sync-label">Conectando...</span>
+        </div>
+        <div class="stats-pill" id="stats-pill" title="Fantasmas con apuntes guardados">
+          <span class="dot"></span>
+          <span id="notes-count">0 / 24 con apuntes</span>
+        </div>
+        <button class="btn btn-secondary" id="btn-refresh" type="button" title="Recargar cambios de otros jugadores">
+          ↻ Actualizar
+        </button>
+        <button class="btn btn-secondary" id="btn-export" type="button" title="Descargar copia de seguridad en JSON">
+          Exportar JSON
+        </button>
+        <label class="btn btn-secondary file-btn" title="Cargar apuntes desde un archivo JSON">
+          Importar JSON
+          <input type="file" id="input-import" accept=".json,application/json" hidden />
+        </label>
+        <button class="btn btn-primary" id="btn-new-ghost" type="button">
+          + Nuevo fantasma
+        </button>
+      </div>
+    </header>
+
+    <!-- Evidence Filter Bar (for active match) -->
+    <section class="match-toolbar" aria-label="Filtro rápido de evidencias en partida">
+      <div class="match-toolbar-header">
+        <span class="toolbar-label">Evidencias de la partida <small>(1 clic: encontrada ✓ · 2 clics: descartada ✕)</small></span>
+        <button class="btn-link" id="btn-clear-match" type="button">Limpiar filtro de partida</button>
+      </div>
+      <div class="evidence-filter-row" id="evidence-filter-row"></div>
+    </section>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- Left Sidebar: Ghost Roster -->
+      <aside class="sidebar" aria-label="Lista de fantasmas">
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="m20 20-3.5-3.5"/>
+          </svg>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Buscar fantasma o apunte... (/)"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="filter-tabs" role="tablist" aria-label="Filtrar lista">
+          <button class="tab-btn active" data-filter="all" type="button">Todos</button>
+          <button class="tab-btn" data-filter="with-notes" type="button">Con apuntes</button>
+          <button class="tab-btn" data-filter="empty" type="button">Sin apuntes</button>
+        </div>
+
+        <ul class="ghost-list" id="ghost-list"></ul>
+      </aside>
+
+      <!-- Right Detail / Editor Panel -->
+      <section class="detail-panel" id="detail-panel" aria-live="polite">
+        <!-- Empty State (when no ghosts match filter) -->
+        <div class="empty-state hidden" id="empty-state">
+          <h2>No hay fantasmas que coincidan</h2>
+          <p id="empty-state-msg">Prueba limpiar los filtros de evidencias o el buscador.</p>
+          <button class="btn btn-secondary" id="btn-reset-filters" type="button">Mostrar todos</button>
+        </div>
+
+        <!-- Read Mode (In-Game Quick View) -->
+        <article class="ghost-view hidden" id="ghost-view">
+          <div class="ghost-view-header">
+            <div>
+              <div class="ghost-badges-top">
+                <span class="status-badge" id="view-status-badge">Sin apuntes aún</span>
+                <span class="updated-at" id="view-updated-at"></span>
+              </div>
+              <h2 id="view-name">Nombre del Fantasma</h2>
+            </div>
+            <div class="view-actions">
+              <button class="btn btn-danger" id="btn-view-delete-ghost" type="button" title="Eliminar este fantasma">
+                Eliminar
+              </button>
+              <button class="btn btn-primary" id="btn-edit-ghost" type="button">
+                Editar apuntes (E)
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Info Cards -->
+          <div class="quick-grid">
+            <div class="info-card">
+              <span class="card-label">Evidencias</span>
+              <div class="evidence-chips" id="view-evidences">
+                <span class="muted-text">No especificadas</span>
+              </div>
+            </div>
+            <div class="info-card">
+              <span class="card-label">Umbral de cordura</span>
+              <p class="metric-value" id="view-sanity">—</p>
+            </div>
+            <div class="info-card">
+              <span class="card-label">Velocidad en cacería</span>
+              <p class="metric-value" id="view-speed">—</p>
+            </div>
+          </div>
+
+          <!-- Behavior Notes -->
+          <div class="notes-card primary-notes">
+            <div class="notes-card-header">
+              <h3>Comportamiento</h3>
+            </div>
+            <div class="notes-body" id="view-notes"></div>
+          </div>
+
+          <!-- Tags -->
+          <div class="tags-row hidden" id="view-tags-row"></div>
+        </article>
+
+        <!-- Edit / Create Mode -->
+        <form class="ghost-editor hidden" id="ghost-editor">
+          <div class="editor-header">
+            <div>
+              <span class="editor-eyebrow" id="editor-eyebrow">Editando ficha</span>
+              <h2 id="editor-title">Editar fantasma</h2>
+            </div>
+            <div class="editor-header-actions">
+              <button class="btn btn-danger" id="btn-delete-ghost" type="button">Eliminar</button>
+              <button class="btn btn-secondary" id="btn-cancel-edit" type="button">Cancelar</button>
+              <button class="btn btn-primary" id="btn-save-ghost" type="submit">Guardar (Ctrl+S)</button>
+            </div>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="edit-name">Nombre del fantasma *</label>
+              <input type="text" id="edit-name" required placeholder="Ej. Banshee, Deogen, The Mimic..." />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-sanity">Umbral de cordura</label>
+              <input type="text" id="edit-sanity" placeholder="Ej. 50%, 60% (con luz apagada), 70%..." />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-speed">Velocidad en cacería</label>
+              <input type="text" id="edit-speed" placeholder="Ej. Normal (1.7 m/s), Rápido con frío..." />
+            </div>
+
+            <div class="form-group">
+              <label for="edit-tags">Etiquetas rápidas (separadas por coma)</label>
+              <input type="text" id="edit-tags" placeholder="Ej. sal, incienso, rápido, sigiloso" />
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Evidencias asociadas <small>(opcional, sirve para filtrar en partida)</small></label>
+            <div class="evidence-picker" id="edit-evidences"></div>
+          </div>
+
+          <div class="form-group">
+            <label for="edit-notes">Comportamiento</label>
+            <textarea
+              id="edit-notes"
+              rows="9"
+              placeholder="Escribe aquí todo sobre su comportamiento: habilidades únicas, cómo actúa en cacería, pistas para identificarlo, fortalezas o debilidades..."
+            ></textarea>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
